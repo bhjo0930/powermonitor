@@ -1,0 +1,18 @@
+# Compiled binaries and bundles
+PowerMonitor
+PowerMonitor.app/
+PowerMonitor.iconset/
+PowerMonitor.icns
+
+# Package builds
+PowerMonitor.dmg
+dmg_build/
+
+# Local configuration, state and user history
+.powermonitor_history.json
+.antigravitycli/
+.DS_Store
+
+# Logs
+*.log
+/tmp/powermonitor_err.log
