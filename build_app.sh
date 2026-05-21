@@ -1,9 +1,9 @@
 #!/bin/bash
 set -e
 
-WORKSPACE_DIR="/Users/bhjo/workspace/powermonitor"
+WORKSPACE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$WORKSPACE_DIR/PowerMonitor.app"
-ICON_PNG="/Users/bhjo/.gemini/antigravity/brain/1e3b88fd-83d6-4cac-9f59-0e5e127361fb/media__1779285248649.jpg"
+ICON_PNG="$WORKSPACE_DIR/icon.png"
 
 echo "=== 0. Compiling main.swift into PowerMonitor binary ==="
 swiftc -O "$WORKSPACE_DIR/main.swift" -o "$WORKSPACE_DIR/PowerMonitor"

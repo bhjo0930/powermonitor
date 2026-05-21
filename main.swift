@@ -61,10 +61,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     // Persist File Path
     var historyFilePath: URL {
+        if let customPath = ProcessInfo.processInfo.environment["POWERMONITOR_HISTORY"], !customPath.isEmpty {
+            return URL(fileURLWithPath: customPath)
+        }
         if let sudoUser = ProcessInfo.processInfo.environment["SUDO_USER"], !sudoUser.isEmpty {
             return URL(fileURLWithPath: "/Users/\(sudoUser)").appendingPathComponent(".powermonitor_history.json")
         }
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".powermonitor_history.json")
+    }
+    
+    // Named Pipe Path
+    var pipePath: String {
+        return ProcessInfo.processInfo.environment["POWERMONITOR_PIPE"] ?? "/tmp/powermonitor_pipe"
     }
     
     // Startup Initializations
@@ -329,13 +337,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     // Ensure the named pipe FIFO exists with safe permissions
     func ensurePipeExists() {
-        let pipePath = "/tmp/powermonitor_pipe"
-        if !FileManager.default.fileExists(atPath: pipePath) {
-            let mkfifoResult = mkfifo(pipePath, 0o666)
+        let path = pipePath
+        if !FileManager.default.fileExists(atPath: path) {
+            let mkfifoResult = mkfifo(path, 0o666)
             if mkfifoResult != 0 {
                 NSLog("[PowerSphere] Failed to create named pipe: \(errno)")
             }
-            chmod(pipePath, 0o666) // Force 0666 permissions regardless of umask
+            chmod(path, 0o666) // Force 0666 permissions regardless of umask
         }
     }
     
@@ -363,7 +371,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     
     // Asynchronously check if the named pipe already has a writer active and connect if possible
     func tryAutoConnectPipe(completion: @escaping (Bool) -> Void) {
-        let pipePath = "/tmp/powermonitor_pipe"
+        let path = pipePath
         ensurePipeExists()
         
         self.hasConnected = false
@@ -383,7 +391,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             
             // Note: opening O_RDONLY blocks until a writer opens it.
             // If the background root powermetrics is already running, it unblocks immediately!
-            let fd = open(pipePath, O_RDONLY)
+            let fd = open(path, O_RDONLY)
             guard fd >= 0 else {
                 NSLog("[PowerSphere] Failed to open named pipe: \(errno)")
                 return
@@ -663,14 +671,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         
         if alert.runModal() == .alertFirstButtonReturn {
-            let pipePath = "/tmp/powermonitor_pipe"
+            let path = pipePath
             ensurePipeExists()
             
             // 1. Run osascript via Process to avoid NSAppleScript background thread deadlocks
             // We use stdbuf -oL to force line-buffered output to the named pipe, and redirect stderr to a log file for diagnostics.
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            process.arguments = ["-e", "do shell script \"/usr/bin/stdbuf -oL /usr/bin/powermetrics -i 1000 -n -1 -b 0 --samplers cpu_power,gpu_power,ane_power > \(pipePath) 2>/tmp/powermonitor_err.log &\" with administrator privileges"]
+            process.arguments = ["-e", "do shell script \"/usr/bin/stdbuf -oL /usr/bin/powermetrics -i 1000 -n -1 -b 0 --samplers cpu_power,gpu_power,ane_power > \(path) 2>/tmp/powermonitor_err.log &\" with administrator privileges"]
             
             process.terminationHandler = { completedProcess in
                 if completedProcess.terminationStatus != 0 {

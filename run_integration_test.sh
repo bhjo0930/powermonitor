@@ -1,24 +1,21 @@
 #!/bin/bash
 set -e
 
-WORKSPACE_DIR="/Users/bhjo/workspace/powermonitor"
-SCRATCH_DIR="/Users/bhjo/.gemini/antigravity/brain/1e3b88fd-83d6-4cac-9f59-0e5e127361fb/scratch"
-HISTORY_FILE="/Users/bhjo/.powermonitor_history.json"
-BACKUP_FILE="/tmp/powermonitor_history_backup.json"
+WORKSPACE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRATCH_DIR="$WORKSPACE_DIR"
+HISTORY_FILE="/tmp/powermonitor_test_history.json"
+export POWERMONITOR_HISTORY="$HISTORY_FILE"
 
-echo "=== 1. Backing up existing history file ==="
-if [ -f "$HISTORY_FILE" ]; then
-    cp "$HISTORY_FILE" "$BACKUP_FILE"
-    rm -f "$HISTORY_FILE"
-    echo "Backed up existing history to $BACKUP_FILE"
-else
-    echo "No existing history file to back up."
-fi
+echo "=== 1. Setting up isolated test history file ==="
+rm -f "$HISTORY_FILE"
 
-# Ensure named pipe is clean and has no lingering writers
-rm -f /tmp/powermonitor_pipe
-mkfifo /tmp/powermonitor_pipe
-chmod 0666 /tmp/powermonitor_pipe
+# Ensure isolated named pipe is clean and set environment variable
+TEST_PIPE="/tmp/powermonitor_test_pipe"
+export POWERMONITOR_PIPE="$TEST_PIPE"
+
+rm -f "$TEST_PIPE"
+mkfifo "$TEST_PIPE"
+chmod 0666 "$TEST_PIPE"
 
 echo "=== 2. Starting background pipe writer ==="
 python3 "$SCRATCH_DIR/test_pipe_writer.py" > /tmp/test_pipe_writer.log 2>&1 &
@@ -81,12 +78,8 @@ assert data['cumulativeEnergyWh'] > 0.0, f'Expected cumulativeEnergyWh > 0.0, go
 print('🎉 ALL STATS ASSERTIONS PASSED! Integration math is 100% correct!')
 "
 
-echo "=== 7. Cleaning up and restoring user history ==="
+echo "=== 7. Cleaning up test artifacts ==="
 rm -f "$HISTORY_FILE"
-if [ -f "$BACKUP_FILE" ]; then
-    cp "$BACKUP_FILE" "$HISTORY_FILE"
-    rm -f "$BACKUP_FILE"
-    echo "Restored user history file."
-fi
+rm -f "$TEST_PIPE"
 
 echo "=== INTEGRATION TEST COMPLETED SUCCESSFULLY! ==="

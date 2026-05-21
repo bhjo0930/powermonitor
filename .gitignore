@@ -12,6 +12,7 @@ dmg_build/
 .powermonitor_history.json
 .antigravitycli/
 .DS_Store
+icon.png
 
 # Logs
 *.log
